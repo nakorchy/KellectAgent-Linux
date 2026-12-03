@@ -36,6 +36,7 @@ enum Options
     EXCLUDE_PID,
     COMM,
     EXCLUDE_COMM,
+    WDM_FILE,
 };
 
 enum TimestampType

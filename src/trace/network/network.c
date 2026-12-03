@@ -71,13 +71,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
             struct ConnectEvent *e = (struct ConnectEvent *) data;
 
             /* monitor IPv4, IPv6 sockets only */
-            if (e->connectArguments.sa_family != AF_INET && e->connectArguments.sa_family != AF_INET6)
-            {
-                break;
-            }
-            
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->connectArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -178,14 +173,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
         case EVENT_NETWORK_SENDTO: {
             event_type = (char *) "DS_SENDTO";
             struct SendEvent *e = (struct SendEvent *) data;
-
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->sendArguments.sa_family != AF_INET && e->sendArguments.sa_family != AF_INET6) {
-                break;
-            }
-
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->sendArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -298,14 +287,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
         case EVENT_NETWORK_RECVFROM: {
             event_type = (char *) "DS_RECVFROM";
             struct RecvEvent *e = (struct RecvEvent *) data;
-
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->recvArguments.sa_family != AF_INET && e->recvArguments.sa_family != AF_INET6) {
-                break;
-            }
-
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->recvArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -418,14 +401,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
         case EVENT_NETWORK_SENDMSG: {
             event_type = (char *) "DS_SENDMSG";
             struct SendRecvMsgEvent *e = (struct SendRecvMsgEvent *) data;
-
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->sendRecvMsgArguments.sa_family != AF_INET && e->sendRecvMsgArguments.sa_family != AF_INET6) {
-                break;
-            }
-
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->sendRecvMsgArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -538,14 +515,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
         case EVENT_NETWORK_RECVMSG: {
             event_type = (char *) "DS_RECVMSG";
             struct SendRecvMsgEvent *e = (struct SendRecvMsgEvent *) data;
-
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->sendRecvMsgArguments.sa_family != AF_INET && e->sendRecvMsgArguments.sa_family != AF_INET6) {
-                break;
-            }
-
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->sendRecvMsgArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -660,13 +631,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
             struct AcceptEvent *e = (struct AcceptEvent *) data;
 
             /* monitor IPv4, IPv6 sockets only */
-            if (e->acceptArguments.sa_family != AF_INET && e->acceptArguments.sa_family != AF_INET6)
-            {
-                break;
-            }
-
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->acceptArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -769,13 +735,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
             struct Accept4Event *e = (struct Accept4Event *) data;
 
             /* monitor IPv4, IPv6 sockets only */
-            if (e->accept4Arguments.sa_family != AF_INET && e->accept4Arguments.sa_family != AF_INET6)
-            {
-                break;
-            }
-
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->accept4Arguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -884,13 +845,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
             struct BindEvent *e = (struct BindEvent *) data;
 
             /* monitor IPv4, IPv6 sockets only */
-            if (e->bindArguments.sa_family != AF_INET && e->bindArguments.sa_family != AF_INET6)
-            {
-                break;
-            }
-            
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->bindArguments.s_port);
 
             /* process IPv4 and IPv6 address */
@@ -993,13 +949,8 @@ static int handle_network_event(void *ctx, void *data, size_t data_sz) {
             struct GetPeerNameEvent *e = (struct GetPeerNameEvent *) data;
 
             /* monitor IPv4, IPv6 sockets only */
-            if (e->getpeernameArguments.sa_family != AF_INET && e->getpeernameArguments.sa_family != AF_INET6)
-            {
-                break;
-            }
-            
             /* declare ip and port for display */
-            char ip[INET6_ADDRSTRLEN];
+            char ip[INET6_ADDRSTRLEN] = "";
             int port = ntohs(e->getpeernameArguments.s_port);
 
             /* process IPv4 and IPv6 address */

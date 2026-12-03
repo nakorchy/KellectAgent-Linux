@@ -13,6 +13,7 @@ int test_network(Args args);
 int test_user(Args args);
 int test_conf(Args args);
 int test_image(Args args);
+int test_disk(Args args);
 
 
 #endif //KELLECT_LINUX_MAIN_H

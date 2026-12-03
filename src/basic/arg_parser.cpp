@@ -59,6 +59,7 @@ Args parse_args(int argc, char* argv[])
             option{ "exclude-pid",  required_argument, nullptr, Options::EXCLUDE_PID },
             option{ "comm",         required_argument, nullptr, Options::COMM },
             option{ "exclude-comm", required_argument, nullptr, Options::EXCLUDE_COMM },
+            option{ "wdm-file",     required_argument, nullptr, Options::WDM_FILE },
             option{ nullptr, 0, nullptr, 0 }, // Must be last
     };
 
@@ -112,13 +113,19 @@ Args parse_args(int argc, char* argv[])
                 break;
             }
             case 'f':
-                if (strcmp(optarg,"text") != 0 && strcmp(optarg, "json")!=0 && strcmp(optarg,"origin") != 0){
-                    std::cerr << "please input valid output format('text' or 'json')" << std::endl;
+                if (strcmp(optarg,"text") != 0 && strcmp(optarg, "json")!=0
+                    && strcmp(optarg,"origin") != 0 && strcmp(optarg,"wdm") != 0){
+                    std::cerr << "please input valid output format('text' or 'json' or 'origin' or 'wdm')" << std::endl;
                     exit(1);
                 }else if(strcmp(optarg, "json") == 0){
                     args.if_output_as_json = true;
                 }else if(strcmp(optarg,"origin") == 0){
                     args.if_output_as_origin = true;
+                }else if(strcmp(optarg,"wdm") == 0){
+                    /* WDM is a projection of the JSON stream, so it implies JSON.
+                     * The transform itself runs in the output sink. */
+                    args.if_output_as_wdm = true;
+                    args.if_output_as_json = true;
                 }
                 break;
             case 'e':
@@ -128,8 +135,9 @@ Args parse_args(int argc, char* argv[])
                     && strcmp(optarg, "network") != 0
                     && strcmp(optarg, "user") != 0
 		    && strcmp(optarg,"conf")!=0
-                    && strcmp(optarg, "image") != 0) {
-                    std::cerr << "please enter a valid event type('all' or 'process' or 'file' or 'network' or 'memory')" << std::endl;
+                    && strcmp(optarg, "image") != 0
+                    && strcmp(optarg, "disk") != 0) {
+                    std::cerr << "please enter a valid event type('all' or 'process' or 'file' or 'network' or 'user' or 'image' or 'disk' or 'conf')" << std::endl;
                     exit(1);
                 }else {
                     args.event_type = optarg;
@@ -144,6 +152,9 @@ Args parse_args(int argc, char* argv[])
                 break;
             case 'd':
                 args.if_debug_mode = true;
+                break;
+            case Options::WDM_FILE:
+                args.wdm_file = optarg;
                 break;
             case 'p':
                 parse_int_list(optarg, args.include_pids);
@@ -172,6 +183,24 @@ Args parse_args(int argc, char* argv[])
     {
         std::cerr << "this function is under development." << std::endl;
         exit(1);
+    }
+
+    /* WDM projection happens in the output sink, which only exists for the
+     * file and TCP backends; console output bypasses it by design. */
+    if (args.if_output_as_wdm && !args.if_output_to_file && !args.if_output_to_tcp)
+    {
+        std::cerr << "wdm output format requires an output target: -o <file> or -o tcp://host:port" << std::endl;
+        exit(1);
+    }
+
+    /* WDM goes to its own file. Default: derive from the native log name so the
+     * pair stays together (<native>.wdm.jsonl); override with --wdm-file. */
+    if (args.if_output_as_wdm && args.wdm_file.empty())
+    {
+        if (!args.output_file.empty())
+            args.wdm_file = args.output_file + ".wdm.jsonl";
+        else
+            args.wdm_file = "kellect.wdm.jsonl";
     }
 
     return args;

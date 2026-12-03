@@ -52,12 +52,13 @@
 
 #include "arg_parser.h"  /* struct Args (needed by create_output_sink) */
 #include "host_uuid.h"   /* host identity injected into every JSON line */
+#include "wdm.h"         /* WDM edge projection (-f wdm): one edge per event */
 
 /* ES.45: named constants, not magic numbers */
 #define OUTPUT_QUEUE_CAPACITY  4096   /* events buffered during collector outage */
-#define OUTPUT_EVENT_MAX_LEN   640    /* max formatted event size; was 512, raised for
-                                       * Host-UUID prefix (+48B) and long UserStack
-                                       * JSON rows (功能对齐 #1, 2026-08-23) */
+#define OUTPUT_EVENT_MAX_LEN   2048   /* max formatted event size; was 512 -> 640 -> 1200
+                                       * -> 2048 when WDM gained the Subject/Object
+                                       * node pair (3-node envelope + native args) */
 #define OUTPUT_RECONNECT_DELAY 1      /* seconds between reconnect attempts */
 #define OUTPUT_IDLE_POLL_US    1000   /* 1ms idle wait when queue empty */
 
@@ -253,8 +254,51 @@ static inline void *output_thread_fn(void *arg)
  * file hook (direct write path). Text lines pass through unchanged; lines
  * that would overflow the slot are left as-is (line integrity beats the
  * label). Returns the (possibly extended) line length. */
+/* WDM mode is process-global: the collector has exactly one output sink and
+ * one ringbuf consumer thread, so plain globals (not atomics) are sufficient.
+ * WDM is additive: the native log keeps flowing to the -o target untouched,
+ * while each event is ALSO projected into a separate WDM file. */
+static bool g_wdm_mode = false;
+static FILE *g_wdm_fp = NULL;
+
+/* Linux file names are byte strings. Bytes that are not part of a well-formed
+ * UTF-8 sequence make the whole JSON line invalid for downstream consumers
+ * (Windows tooling, Python json, databases). Replace ONLY the ill-formed bytes
+ * with '?'; valid multi-byte sequences (e.g. Chinese names) pass through. */
+static inline int output_sanitize_utf8(char *buf, int len)
+{
+    int i = 0;
+    while (i < len) {
+        unsigned char c = (unsigned char)buf[i];
+        if (c < 0x80) { i++; continue; }
+        int need;
+        if ((c & 0xE0) == 0xC0) need = 1;
+        else if ((c & 0xF0) == 0xE0) need = 2;
+        else if ((c & 0xF8) == 0xF0) need = 3;
+        else { buf[i] = '?'; i++; continue; }
+        int ok = (i + need < len);
+        for (int k = 1; ok && k <= need; k++)
+            if (((unsigned char)buf[i + k] & 0xC0) != 0x80) ok = 0;
+        if (!ok) { buf[i] = '?'; i++; continue; }
+        i += need + 1;
+    }
+    return len;
+}
+
 static inline int output_inject_host_uuid(char *line_buf, int line_len)
 {
+    if (line_len > 0)
+        output_sanitize_utf8(line_buf, line_len);
+    /* Side-channel: project the event into the dedicated WDM file. Written on
+     * the same (single) consumer thread as the main line, so no locking. */
+    if (g_wdm_mode && g_wdm_fp != NULL) {
+        static char wdm_buf[8192];   /* one event -> 3 records (Subject/Object/Event) */
+        int wn = wdm_transform_line(line_buf, line_len, wdm_buf, (int)sizeof(wdm_buf), get_host_uuid());
+        if (wn > 0) {
+            fwrite(wdm_buf, 1, (size_t)wn, g_wdm_fp);
+            fflush(g_wdm_fp);
+        }
+    }
     if (line_len > 0 && line_buf[0] == '{') {
         const char *hu = get_host_uuid();
         if (hu[0] != '\0') {
@@ -373,6 +417,16 @@ static inline int file_cookie_close(void *cookie)
 
 static inline FILE *create_output_sink(const struct Args *args)
 {
+    /* Arm the WDM side-channel for this run (single-sink process). */
+    g_wdm_mode = args->if_output_as_wdm;
+    if (g_wdm_mode && !args->wdm_file.empty() && g_wdm_fp == NULL) {
+        g_wdm_fp = fopen(args->wdm_file.c_str(), "w");
+        if (g_wdm_fp == NULL) {
+            fprintf(stderr, "cannot open wdm output file: %s\n", args->wdm_file.c_str());
+            g_wdm_mode = false;
+        }
+    }
+
     if (args->if_output_to_tcp) {
         /* TCP backend: allocate cookie, init queue, spawn thread */
         output_cookie_t *oc = (output_cookie_t *)calloc(1, sizeof(output_cookie_t));
@@ -450,7 +504,16 @@ static inline FILE *create_output_sink(const struct Args *args)
  * fopencookie FILE*, so plain fclose triggers the matching close hook
  * (TCP: drain-then-join; file: fflush + fclose underlying). */
 static inline void close_output_sink(FILE *fp)
+
 {
+    /* Close the WDM side-channel first so its last line is flushed. */
+    if (g_wdm_fp != NULL) {
+        fflush(g_wdm_fp);
+        fclose(g_wdm_fp);
+        g_wdm_fp = NULL;
+    }
+    g_wdm_mode = false;
+
     if (fp != NULL) {
         fclose(fp);  /* for fopencookie, this triggers output_cookie_close */
     }

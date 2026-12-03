@@ -22,6 +22,10 @@ struct Args {
     bool if_output_as_json = false;
     bool if_output_as_origin = false;
     bool if_output_as_custom = false;
+    /* WDM (Windows Common Data Model) projection. Additive: the native log keeps
+     * flowing to output_file, WDM records go to their own file (wdm_file). */
+    bool if_output_as_wdm = false;
+    std::string wdm_file;
     std::string output_file;
     bool if_debug_mode = false;
     /* #9 output backend: TCP socket forwarding (-o tcp://host:port) */

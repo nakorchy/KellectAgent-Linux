@@ -11,3 +11,4 @@ notes/
 *.a
 *.so
 !src/include/libblazesym_c.a
+release/

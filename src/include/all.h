@@ -313,7 +313,7 @@ struct ConnectArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct ConnectEvent
@@ -456,7 +456,7 @@ struct SendArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct SendEvent
@@ -475,7 +475,7 @@ struct RecvArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct RecvEvent
@@ -492,7 +492,7 @@ struct SendRecvMsgArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct SendRecvMsgEvent
@@ -908,7 +908,7 @@ struct AcceptArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 struct AcceptEvent
 {
@@ -923,7 +923,7 @@ struct Accept4Arguments
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
     int flags;
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct Accept4Event
@@ -938,7 +938,7 @@ struct BindArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct BindEvent
@@ -953,7 +953,7 @@ struct GetPeerNameArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct GetPeerNameEvent
@@ -972,7 +972,7 @@ struct RecvMmsgArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct RecvMmsgEvent
@@ -991,7 +991,7 @@ struct SendMmsgArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
 };
 
 struct SendMmsgEvent
@@ -1011,7 +1011,7 @@ struct SocketPairArguments
     unsigned short sa_family; // Socket type
     uint32_t s_addr;  // IPv4 address
     uint16_t s_port;  // IPv4, IPv6 port
-    struct in6_addr *s_addr_v6; // IPv6 address
+    unsigned char s_addr_v6[16]; // IPv6 address (16-byte in6_addr; was a dangling userspace pointer)
     
 };
 
