@@ -106,6 +106,39 @@ struct {
     __uint(max_entries, 128 * 1024 * 1024);
 } rb SEC(".maps");
 
+/* ---- full-path resolution ------------------------------------------------
+ * openat() is the only place where the full path exists (as a userspace
+ * string). vfs_read/vfs_write only see struct file, whose dentry carries the
+ * basename. So the path captured at openat is stored under (dev, inode) when
+ * the file is actually opened, and read/write look it up again.
+ */
+struct ino_key {
+    __u32 dev;
+    __u64 ino;
+};
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __uint(max_entries, 8192);
+    __type(key, __u32);          /* tid */
+    __type(value, char[256]);
+} open_path_tmp SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __uint(max_entries, 8192);
+    __type(key, __u32);          /* tid */
+    __type(value, u64);          /* struct file * */
+} vfs_open_filp SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_HASH);
+    __uint(max_entries, 65536);
+    __type(key, struct ino_key);
+    __type(value, char[256]);
+} ino_path SEC(".maps");
+
+
 const volatile unsigned long long min_duration_ns = 0;
 
 SEC("tp/syscalls/sys_enter_openat")
@@ -138,6 +171,12 @@ int handle_syscalls_openat(struct trace_event_raw_sys_enter *ctx)
     e->openFileArguments.open_dfd = BPF_CORE_READ(ctx, args[0]);
     char *filename_ptr = (char *)BPF_CORE_READ(ctx, args[1]);
     bpf_probe_read_user_str(&e->openFileArguments.open_filename, sizeof(e->openFileArguments.open_filename), filename_ptr);
+
+    /* keep the path until vfs_open() reveals the inode it belongs to */
+    __u32 open_tid = (__u32)bpf_get_current_pid_tgid();
+    char open_path_buf[256] = {};
+    bpf_probe_read_user_str(open_path_buf, sizeof(open_path_buf), filename_ptr);
+    bpf_map_update_elem(&open_path_tmp, &open_tid, open_path_buf, BPF_ANY);
 
     e->openFileArguments.open_flags = BPF_CORE_READ(ctx, args[2]);
     e->openFileArguments.open_mode = BPF_CORE_READ(ctx, args[3]);
@@ -487,6 +526,42 @@ int handle_syscalls_rmdir(struct trace_event_raw_sys_enter *ctx)
     return 0;
 }
 
+/* vfs_open(path, filp) runs during openat; on return filp->f_inode is filled,
+ * which gives the (dev, inode) pair that read/write can look up later. */
+SEC("kprobe/vfs_open")
+int BPF_KPROBE(vfs_open_entry, const struct path *path, struct file *filp)
+{
+    __u32 tid = (__u32)bpf_get_current_pid_tgid();
+    __u64 p = (__u64)filp;
+    bpf_map_update_elem(&vfs_open_filp, &tid, &p, BPF_ANY);
+    return 0;
+}
+
+SEC("kretprobe/vfs_open")
+int BPF_KRETPROBE(vfs_open_exit, int ret)
+{
+    __u32 tid = (__u32)bpf_get_current_pid_tgid();
+    __u64 *fp = bpf_map_lookup_elem(&vfs_open_filp, &tid);
+    char *path = bpf_map_lookup_elem(&open_path_tmp, &tid);
+
+    if (ret != 0 || !fp || !path) {
+        bpf_map_delete_elem(&vfs_open_filp, &tid);
+        bpf_map_delete_elem(&open_path_tmp, &tid);
+        return 0;
+    }
+
+    struct file *filp = (struct file *)*fp;
+    struct ino_key k = {};
+    k.dev = BPF_CORE_READ(filp, f_inode, i_sb, s_dev);
+    k.ino = BPF_CORE_READ(filp, f_inode, i_ino);
+    if (k.dev != 0 || k.ino != 0)
+        bpf_map_update_elem(&ino_path, &k, path, BPF_ANY);
+
+    bpf_map_delete_elem(&vfs_open_filp, &tid);
+    bpf_map_delete_elem(&open_path_tmp, &tid);
+    return 0;
+}
+
 SEC("kprobe/vfs_read")
 int BPF_KPROBE(vfs_read_entry, struct file *file, char *buf, size_t count, loff_t *pos)
 {
@@ -518,10 +593,17 @@ int BPF_KPROBE(vfs_read_entry, struct file *file, char *buf, size_t count, loff_
     e->readFileArguments.inode = BPF_CORE_READ(file, f_inode, i_ino);
     e->readFileArguments.read_bytes = count;
 
-    // get filename
-    char *filename_ptr;
-    filename_ptr = (char *)BPF_CORE_READ(file, f_path.dentry, d_iname);
-    bpf_probe_read_kernel_str(e->event.filename, sizeof(e->event.filename), filename_ptr);
+    // get filename: the full path recorded at openat() wins, dentry name is the fallback
+    struct ino_key ik = {};
+    ik.dev = BPF_CORE_READ(file, f_inode, i_sb, s_dev);
+    ik.ino = BPF_CORE_READ(file, f_inode, i_ino);
+    char *full_path = bpf_map_lookup_elem(&ino_path, &ik);
+    if (full_path) {
+        bpf_probe_read_kernel_str(e->event.filename, sizeof(e->event.filename), full_path);
+    } else {
+        char *filename_ptr = (char *)BPF_CORE_READ(file, f_path.dentry, d_iname);
+        bpf_probe_read_kernel_str(e->event.filename, sizeof(e->event.filename), filename_ptr);
+    }
 
     // get file auth
     short file_mode_raw = BPF_CORE_READ(file, f_inode, i_mode);
@@ -567,10 +649,17 @@ int BPF_KPROBE(vfs_write_entry, struct file *file, const char *buf, size_t count
     e->writeFileArguments.inode = BPF_CORE_READ(file, f_inode, i_ino);
     e->writeFileArguments.write_bytes = count;
 
-    // get filename
-    char *filename_ptr;
-    filename_ptr = (char *)BPF_CORE_READ(file, f_path.dentry, d_iname);
-    bpf_probe_read_kernel_str(e->event.filename, sizeof(e->event.filename), filename_ptr);
+    // get filename: the full path recorded at openat() wins, dentry name is the fallback
+    struct ino_key ik = {};
+    ik.dev = BPF_CORE_READ(file, f_inode, i_sb, s_dev);
+    ik.ino = BPF_CORE_READ(file, f_inode, i_ino);
+    char *full_path = bpf_map_lookup_elem(&ino_path, &ik);
+    if (full_path) {
+        bpf_probe_read_kernel_str(e->event.filename, sizeof(e->event.filename), full_path);
+    } else {
+        char *filename_ptr = (char *)BPF_CORE_READ(file, f_path.dentry, d_iname);
+        bpf_probe_read_kernel_str(e->event.filename, sizeof(e->event.filename), filename_ptr);
+    }
 
     // get file auth
     short file_mode_raw = BPF_CORE_READ(file, f_inode, i_mode);
