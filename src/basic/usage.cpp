@@ -22,7 +22,6 @@ void usage()
     std::cerr << "        user           " << std::endl;
     std::cerr << "        image          " << std::endl;
     std::cerr << "        conf           " << std::endl;
-    std::cerr << "        disk           " << std::endl;
     std::cerr << "    -p, --pid <list>       Only emit events from these pids (comma-list or repeat)" << std::endl;
     std::cerr << "    --exclude-pid <list>   Drop events from these pids" << std::endl;
     std::cerr << "    --comm <list>          Only emit events whose comm matches (exact, <=16 chars)" << std::endl;

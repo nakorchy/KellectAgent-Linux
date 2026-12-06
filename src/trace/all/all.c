@@ -1234,8 +1234,8 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             event_type = (char *) "CONNECT";
             struct ConnectEvent *e = (struct ConnectEvent *) data;
 
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->connectArguments.sa_family != AF_INET && e->connectArguments.sa_family != AF_INET6)
+            /* monitor IPv4 sockets only */
+            if (e->connectArguments.sa_family != AF_INET)
             {
                 break;
             }
@@ -1244,14 +1244,10 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             char ip[INET6_ADDRSTRLEN];
             int port = ntohs(e->connectArguments.s_port);
 
-            /* process IPv4 and IPv6 address */
+            /* process IPv4 address */
             switch (e->connectArguments.sa_family) {
                 case AF_INET: {
                     inet_ntop(AF_INET, &(e->connectArguments.s_addr), ip, INET_ADDRSTRLEN);
-                    break;
-                }
-                case AF_INET6: {
-                    inet_ntop(AF_INET6, &(e->connectArguments.s_addr_v6), ip, INET6_ADDRSTRLEN);
                     break;
                 }
                 default: {
@@ -1779,8 +1775,10 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             bytes[1] = (s_addr >> 8) & 0xFF;
             bytes[2] = (s_addr >> 16) & 0xFF;
             bytes[3] = (s_addr >> 24) & 0xFF;
+            /* IPv4 only: reused for the Sin6Addr field of the record format */
             char ip6[INET6_ADDRSTRLEN] = {0};
-            inet_ntop(AF_INET6, &(e->connectFailedArguments.s_addr_v6), ip6, INET6_ADDRSTRLEN);
+            if (s_addr && fam == 2)
+                inet_ntop(AF_INET, &s_addr, ip6, INET_ADDRSTRLEN);
 
             if (my_args.if_output_to_file)
             {
@@ -2123,8 +2121,8 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             event_type = (char *) "DS_SENDTO";
             struct SendEvent *e = (struct SendEvent *) data;
 
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->sendArguments.sa_family != AF_INET && e->sendArguments.sa_family != AF_INET6) {
+            /* monitor IPv4 sockets only */
+            if (e->sendArguments.sa_family != AF_INET) {
                 break;
             }
 
@@ -2132,14 +2130,10 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             char ip[INET6_ADDRSTRLEN];
             int port = ntohs(e->sendArguments.s_port);
 
-            /* process IPv4 and IPv6 address */
+            /* process IPv4 address */
             switch (e->sendArguments.sa_family) {
                 case AF_INET: {
                     inet_ntop(AF_INET, &(e->sendArguments.s_addr), ip, INET_ADDRSTRLEN);
-                    break;
-                }
-                case AF_INET6: {
-                    inet_ntop(AF_INET6, &(e->sendArguments.s_addr_v6), ip, INET6_ADDRSTRLEN);
                     break;
                 }
                 default: {
@@ -2303,8 +2297,8 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             event_type = (char *) "DS_RECVFROM";
             struct RecvEvent *e = (struct RecvEvent *) data;
 
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->recvArguments.sa_family != AF_INET && e->recvArguments.sa_family != AF_INET6) {
+            /* monitor IPv4 sockets only */
+            if (e->recvArguments.sa_family != AF_INET) {
                 break;
             }
 
@@ -2312,14 +2306,10 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             char ip[INET6_ADDRSTRLEN];
             int port = ntohs(e->recvArguments.s_port);
 
-            /* process IPv4 and IPv6 address */
+            /* process IPv4 address */
             switch (e->recvArguments.sa_family) {
                 case AF_INET: {
                     inet_ntop(AF_INET, &(e->recvArguments.s_addr), ip, INET_ADDRSTRLEN);
-                    break;
-                }
-                case AF_INET6: {
-                    inet_ntop(AF_INET6, &(e->recvArguments.s_addr_v6), ip, INET6_ADDRSTRLEN);
                     break;
                 }
                 default: {
@@ -2483,8 +2473,8 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             event_type = (char *) "DS_SENDMSG";
             struct SendRecvMsgEvent *e = (struct SendRecvMsgEvent *) data;
 
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->sendRecvMsgArguments.sa_family != AF_INET && e->sendRecvMsgArguments.sa_family != AF_INET6) {
+            /* monitor IPv4 sockets only */
+            if (e->sendRecvMsgArguments.sa_family != AF_INET) {
                 break;
             }
 
@@ -2492,14 +2482,10 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             char ip[INET6_ADDRSTRLEN];
             int port = ntohs(e->sendRecvMsgArguments.s_port);
 
-            /* process IPv4 and IPv6 address */
+            /* process IPv4 address */
             switch (e->sendRecvMsgArguments.sa_family) {
                 case AF_INET: {
                     inet_ntop(AF_INET, &(e->sendRecvMsgArguments.s_addr), ip, INET_ADDRSTRLEN);
-                    break;
-                }
-                case AF_INET6: {
-                    inet_ntop(AF_INET6, &(e->sendRecvMsgArguments.s_addr_v6), ip, INET6_ADDRSTRLEN);
                     break;
                 }
                 default: {
@@ -2663,8 +2649,8 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             event_type = (char *) "DS_RECVMSG";
             struct SendRecvMsgEvent *e = (struct SendRecvMsgEvent *) data;
 
-            /* monitor IPv4, IPv6 sockets only */
-            if (e->sendRecvMsgArguments.sa_family != AF_INET && e->sendRecvMsgArguments.sa_family != AF_INET6) {
+            /* monitor IPv4 sockets only */
+            if (e->sendRecvMsgArguments.sa_family != AF_INET) {
                 break;
             }
 
@@ -2672,14 +2658,10 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             char ip[INET6_ADDRSTRLEN];
             int port = ntohs(e->sendRecvMsgArguments.s_port);
 
-            /* process IPv4 and IPv6 address */
+            /* process IPv4 address */
             switch (e->sendRecvMsgArguments.sa_family) {
                 case AF_INET: {
                     inet_ntop(AF_INET, &(e->sendRecvMsgArguments.s_addr), ip, INET_ADDRSTRLEN);
-                    break;
-                }
-                case AF_INET6: {
-                    inet_ntop(AF_INET6, &(e->sendRecvMsgArguments.s_addr_v6), ip, INET6_ADDRSTRLEN);
                     break;
                 }
                 default: {
@@ -7679,8 +7661,6 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
             int bind_port = ntohs(e->bindArguments.s_port);
             if (e->bindArguments.sa_family == AF_INET) {
                 inet_ntop(AF_INET, &(e->bindArguments.s_addr), bind_ip, sizeof(bind_ip));
-            } else if (e->bindArguments.sa_family == AF_INET6) {
-                inet_ntop(AF_INET6, &(e->bindArguments.s_addr_v6), bind_ip, sizeof(bind_ip));
             }
             if (my_args.if_output_to_file) {
                 if (my_args.if_output_as_json) {

@@ -19,7 +19,6 @@ The following event domains are covered:
 | network | socket, bind, connect, accept, accept4, sendto, sendmsg, sendmmsg, recvfrom, recvmsg, recvmmsg, getpeername, socketpair, disconnect, retransmit, IPv4 and IPv6 |
 | user | setuid, setreuid, setresuid, setgid, setregid, setresgid |
 | image | mprotect (executable-memory protection change) |
-| disk | block request issue and completion: read, write, complete, flush |
 | conf | all domains merged into a single stream |
 
 Every event is delivered as one JSON line. Three output backends are provided:
@@ -73,7 +72,6 @@ The directory of KellectAgent-Linux is shown below.
 | `src/trace/network` | network domain |
 | `src/trace/user` | user-credential domain |
 | `src/trace/image` | executable-memory domain |
-| `src/trace/disk` | block I/O domain |
 | `src/trace/all` | merged domain (`-e all` / `-e conf`) |
 | `src/libbpf`, `src/bpftool` | vendored libraries |
 | `doc` | per-domain documentation |
@@ -88,7 +86,7 @@ KellectAgent-Linux runs on Linux kernels with BTF enabled (`CONFIG_DEBUG_INFO_BT
 
 ```text
 -e [event_type]        event domain: all (default), process, file, network, user,
-                       image, conf, disk
+                       image, conf
 -f [format]            output format: text (default), json, origin, wdm
 -o file                redirect output to a file
 -o tcp://host:port     forward events over TCP (auto-reconnect, graceful drain)
@@ -209,6 +207,8 @@ WDM projection is enabled with `-f wdm` and is written to its own file (`<output
 
 An action produces up to three records: a `Subject` node, an `Object` node and an `Event` edge. Nodes are declared once per entity and reused, so an edge references nodes by `uuid`.
 
+The stream is produced by every domain that has a WDM mapping: `-e process`, `-e file`, `-e network`, and the merged `-e all` / `-e conf`.
+
 ```json
 # Subject (process node)
 {"data":{"Subject":{"NodeType":"process","PID":8484,"PName":"talker",
@@ -236,7 +236,6 @@ The projection follows the same rules as KellectAgent-Windows:
 1. Only events present in the whitelist are projected; everything else is dropped.
 2. `processList`, `fileList` and `socketList` deduplicate nodes, so a repeated action reuses the existing `uuid`.
 3. Only a defined set of file events may create a file node; a read that refers to a file node which was never created is dropped.
-4. Disk I/O events are excluded, matching the Windows collector.
 5. Anonymous handles (`[eventfd]`, `[timerfd]`, `pipe:[N]`, `socket:[N]`) are not projected as file nodes.
 
 ```bash

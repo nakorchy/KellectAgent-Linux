@@ -19,7 +19,6 @@ KellectAgent-Linux 是面向 Linux 系统的内核级事件日志采集器，基
 | network | socket、bind、connect、accept、accept4、sendto、sendmsg、sendmmsg、recvfrom、recvmsg、recvmmsg、getpeername、socketpair、连接断开与重传，支持 IPv4 与 IPv6 |
 | user | setuid、setreuid、setresuid、setgid、setregid、setresgid |
 | image | mprotect（可执行内存保护属性变更） |
-| disk | 块设备请求下发与完成：读、写、完成、刷盘 |
 | conf | 全部事件域合并为单一事件流 |
 
 每条事件输出为一行 JSON。程序提供三种输出后端：
@@ -73,7 +72,6 @@ KellectAgent-Linux 的目录结构如下表所示。
 | `src/trace/network` | 网络事件域 |
 | `src/trace/user` | 用户凭证事件域 |
 | `src/trace/image` | 可执行内存事件域 |
-| `src/trace/disk` | 块设备 IO 事件域 |
 | `src/trace/all` | 合并事件域（`-e all` / `-e conf`） |
 | `src/libbpf`、`src/bpftool` | 随仓库携带的依赖库 |
 | `doc` | 分域文档 |
@@ -88,7 +86,7 @@ KellectAgent-Linux 可运行在开启 BTF 的 Linux 内核上（`CONFIG_DEBUG_IN
 
 ```text
 -e [event_type]        事件域：all（默认）、process、file、network、user、
-                       image、conf、disk
+                       image、conf
 -f [format]            输出格式：text（默认）、json、origin、wdm
 -o file                将输出重定向到文件
 -o tcp://host:port     通过 TCP 转发事件（自动重连、退出时优雅排空）
@@ -209,6 +207,8 @@ bpftool btf dump file /sys/kernel/btf/vmlinux format c > vmlinux.h
 
 一次动作最多产生三条记录：一个 `Subject` 主体节点、一个 `Object` 客体节点和一条 `Event` 事件边。节点按实体去重、只声明一次，事件边通过 `uuid` 引用节点。
 
+`-e process`、`-e file`、`-e network` 以及合并域 `-e all` / `-e conf` 都会产出该事件流。
+
 ```json
 # Subject（进程节点）
 {"data":{"Subject":{"NodeType":"process","PID":8484,"PName":"talker",
@@ -236,7 +236,6 @@ bpftool btf dump file /sys/kernel/btf/vmlinux format c > vmlinux.h
 1. 只有白名单内的事件才会被投影，其余直接丢弃。
 2. `processList`、`fileList`、`socketList` 三张实体表负责节点去重，重复动作复用已有 `uuid`。
 3. 只有指定的一批文件事件可以创建文件节点；读事件若引用了从未创建过的文件节点，则整条丢弃。
-4. 磁盘 IO 事件被排除，与 Windows 端保持一致。
 5. 匿名句柄（`[eventfd]`、`[timerfd]`、`pipe:[N]`、`socket:[N]`）不作为文件节点投影。
 
 ```bash

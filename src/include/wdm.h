@@ -194,7 +194,10 @@ static inline int wdm_is_net_event(const char *t)
     const char *p[] = { "SENDMSG", "SENDMMSG", "SENDTO", "DS_SENDMSG", "DS_SENDTO",
                         "DS_SENDMMSG", "UDP_SendMsg", "TCP_Retransmit",
                         "RECVMSG", "RECVMMSG", "RECVFROM", "DS_RECVMSG", "DS_RECVFROM",
-                        "DS_RECVMMSG" };
+                        "DS_RECVMMSG",
+                        /* connection lifecycle: emitted by the network domain and
+                         * needed for its WDM stream to be non-empty */
+                        "CONNECT", "ACCEPT", "SOCKET", "SOCKETPAIR", "BIND" };
     for (size_t i = 0; i < sizeof(p) / sizeof(p[0]); i++)
         if (strcmp(t, p[i]) == 0) return 1;
     return 0;
@@ -275,7 +278,8 @@ static inline int wdm_event_name(const char *t, char *out, int cap)
                         "SENDMSG", "SENDMMSG", "SENDTO", "DS_SENDMSG", "DS_SENDTO",
                         "DS_SENDMMSG", "UDP_SendMsg", "TCP_Retransmit",
                         "RECVMSG", "RECVMMSG", "RECVFROM", "DS_RECVMSG", "DS_RECVFROM",
-                        "DS_RECVMMSG" };
+                        "DS_RECVMMSG",
+                        "CONNECT", "ACCEPT", "SOCKET", "SOCKETPAIR", "BIND" };
     for (size_t i = 0; i < sizeof(p) / sizeof(p[0]); i++) {
         if (strcmp(t, p[i]) == 0) {
             snprintf(out, (size_t)cap, "EVENT_%s", t);
@@ -442,8 +446,14 @@ static inline int wdm_transform_line(const char *in, int in_len, char *out, int 
         long long dport = wdm_read_num(args, "Port", 0);
         long long sport = wdm_read_num(args, "sport", 0);
 
+        /* SOCKET / SOCKETPAIR / BIND carry no peer address: key those nodes by
+         * the descriptor so they do not all collapse into one node. */
+        long long fd = wdm_read_num(args, "fd", -1);
         char skey[WDM_KEY_MAX];
-        snprintf(skey, sizeof(skey), "%s:%lld => %s:%lld", daddr, dport, saddr, sport);
+        if (daddr[0] != 0)
+            snprintf(skey, sizeof(skey), "%s:%lld => %s:%lld", daddr, dport, saddr, sport);
+        else
+            snprintf(skey, sizeof(skey), "fd:%lld", fd);
         obj_uuid = wdm_map_get(&g_sock_map, skey);
         if (obj_uuid == NULL) {
             snprintf(seed, sizeof(seed), "%s|S|%s", host, skey);

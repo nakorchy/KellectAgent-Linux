@@ -33,9 +33,6 @@ int main(int argc, char* argv[]) {
 	}else if(args.event_type == "image"){
             std::cerr << "Kellect is listening events of image load..." << std::endl << std::endl;
             test_image(args);
-        }else if(args.event_type == "disk"){
-            std::cerr << "Kellect is listening events of disk io (request + driver completion)..." << std::endl << std::endl;
-            test_disk(args);
         }
     }else {
         std::cout << "please run as root" << std::endl;

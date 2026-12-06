@@ -9,7 +9,6 @@
 #include <bpf/bpf_tracing.h>
 #include "../../include/all.h"
 #define AF_INET     2       /* Internet IP Protocol */
-#define AF_INET6    10      /* IP version 6 */
 char LICENSE[] SEC("license") = "Dual BSD/GPL";
 struct pipe_args {
     struct PipeEvent event;
@@ -630,13 +629,6 @@ int handle_socket_connect(struct trace_event_raw_sys_enter *ctx)
         bpf_core_read_user(&e->connectArguments.s_addr, sizeof(e->connectArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->connectArguments.s_port, sizeof(e->connectArguments.s_port), &sock->sin_port);
     }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[1]);
-        bpf_core_read_user(&e->connectArguments.s_addr_v6, sizeof(e->connectArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->connectArguments.s_port, sizeof(e->connectArguments.s_port), &sock->sin6_port);
-    }
 
     /* send data to user-space for post-processing */
     bpf_ringbuf_submit(e, 0);
@@ -1086,13 +1078,6 @@ int handle_sendto(struct trace_event_raw_sys_enter *ctx)
         bpf_core_read_user(&e->sendArguments.s_addr, sizeof(e->sendArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->sendArguments.s_port, sizeof(e->sendArguments.s_port), &sock->sin_port);
     }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[4]);
-        bpf_core_read_user(&e->sendArguments.s_addr_v6, sizeof(e->sendArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->sendArguments.s_port, sizeof(e->sendArguments.s_port), &sock->sin6_port);
-    }
 
     /* send data to user-space for post-processing */
     bpf_ringbuf_submit(e, 0);
@@ -1144,13 +1129,6 @@ int handle_recvfrom(struct trace_event_raw_sys_enter *ctx)
         struct sockaddr_in *sock = (struct sockaddr_in *)BPF_CORE_READ(ctx, args[4]);
         bpf_core_read_user(&e->recvArguments.s_addr, sizeof(e->recvArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->recvArguments.s_port, sizeof(e->recvArguments.s_port), &sock->sin_port);
-    }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[4]);
-        bpf_core_read_user(&e->recvArguments.s_addr_v6, sizeof(e->recvArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->recvArguments.s_port, sizeof(e->recvArguments.s_port), &sock->sin6_port);
     }
 
     /* send data to user-space for post-processing */
@@ -1205,13 +1183,6 @@ int handle_sendmsg(struct trace_event_raw_sys_enter *ctx)
         bpf_core_read_user(&e->sendRecvMsgArguments.s_addr, sizeof(e->sendRecvMsgArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->sendRecvMsgArguments.s_port, sizeof(e->sendRecvMsgArguments.s_port), &sock->sin_port);
     }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ_USER(msg, msg_name);
-        bpf_core_read_user(&e->sendRecvMsgArguments.s_addr_v6, sizeof(e->sendRecvMsgArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->sendRecvMsgArguments.s_port, sizeof(e->sendRecvMsgArguments.s_port), &sock->sin6_port);
-    }
 
     /* send data to user-space for post-processing */
     bpf_ringbuf_submit(e, 0);
@@ -1264,13 +1235,6 @@ int handle_recvmsg(struct trace_event_raw_sys_enter *ctx)
         struct sockaddr_in *sock = (struct sockaddr_in *)BPF_CORE_READ_USER(msg, msg_name);
         bpf_core_read_user(&e->sendRecvMsgArguments.s_addr, sizeof(e->sendRecvMsgArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->sendRecvMsgArguments.s_port, sizeof(e->sendRecvMsgArguments.s_port), &sock->sin_port);
-    }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ_USER(msg, msg_name);
-        bpf_core_read_user(&e->sendRecvMsgArguments.s_addr_v6, sizeof(e->sendRecvMsgArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->sendRecvMsgArguments.s_port, sizeof(e->sendRecvMsgArguments.s_port), &sock->sin6_port);
     }
 
     /* send data to user-space for post-processing */
@@ -2998,14 +2962,6 @@ int handle_socket_accept(struct trace_event_raw_sys_enter *ctx)
         bpf_core_read_user(&s_port_network_order, sizeof(s_port_network_order), &sock->sin_port);
         e->acceptArguments.s_port = s_port_network_order;  // Use ntohs function
     }
-    /* IPv6 */
-    else if (s_family == 10) {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[1]);
-        bpf_core_read_user(&e->acceptArguments.s_addr_v6, sizeof(e->acceptArguments.s_addr_v6), &sock->sin6_addr);
-        __be16 s_port_network_order;
-        bpf_core_read_user(&s_port_network_order, sizeof(s_port_network_order), &sock->sin6_port);
-        e->acceptArguments.s_port = s_port_network_order;  // Use ntohs function
-    }
 
     // save data to map
     u32 pid_tgid = bpf_get_current_pid_tgid();
@@ -3101,14 +3057,6 @@ int handle_socket_accept4(struct trace_event_raw_sys_enter *ctx)
         bpf_core_read_user(&s_port_network_order, sizeof(s_port_network_order), &sock->sin_port);
         e->accept4Arguments.s_port = s_port_network_order;  // do not use ntohs function
     }
-/* IPv6 */
-    else if (s_family == 10) {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[1]);
-        bpf_core_read_user(&e->accept4Arguments.s_addr_v6, sizeof(e->accept4Arguments.s_addr_v6), &sock->sin6_addr);
-        __be16 s_port_network_order;
-        bpf_core_read_user(&s_port_network_order, sizeof(s_port_network_order), &sock->sin6_port);
-        e->accept4Arguments.s_port = s_port_network_order;  // do not use ntohs function
-    }
 
     // save data to map
     u32 pid_tgid = bpf_get_current_pid_tgid();
@@ -3201,13 +3149,6 @@ int handle_socket_bind(struct trace_event_raw_sys_enter *ctx)
         bpf_core_read_user(&e->bindArguments.s_addr, sizeof(e->bindArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->bindArguments.s_port, sizeof(e->bindArguments.s_port), &sock->sin_port);
     }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[1]);
-        bpf_core_read_user(&e->bindArguments.s_addr_v6, sizeof(e->bindArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->bindArguments.s_port, sizeof(e->bindArguments.s_port), &sock->sin6_port);
-    }
 
     /* send data to user-space for post-processing */
     bpf_ringbuf_submit(e, 0);
@@ -3259,13 +3200,6 @@ int handle_socket_getpeername(struct trace_event_raw_sys_enter *ctx)
         struct sockaddr_in *sock = (struct sockaddr_in *)BPF_CORE_READ(ctx, args[1]);
         bpf_core_read_user(&e->getpeernameArguments.s_addr, sizeof(e->getpeernameArguments.s_addr), &sock->sin_addr.s_addr);
         bpf_core_read_user(&e->getpeernameArguments.s_port, sizeof(e->getpeernameArguments.s_port), &sock->sin_port);
-    }
-    /* IPv6 */
-    else if (s_family == 10)
-    {
-        struct sockaddr_in6 *sock = (struct sockaddr_in6 *)BPF_CORE_READ(ctx, args[1]);
-        bpf_core_read_user(&e->getpeernameArguments.s_addr_v6, sizeof(e->getpeernameArguments.s_addr_v6), &sock->sin6_addr);
-        bpf_core_read_user(&e->getpeernameArguments.s_port, sizeof(e->getpeernameArguments.s_port), &sock->sin6_port);
     }
 
     /* send data to user-space for post-processing */

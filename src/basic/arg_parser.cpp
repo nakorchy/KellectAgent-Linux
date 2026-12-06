@@ -135,9 +135,8 @@ Args parse_args(int argc, char* argv[])
                     && strcmp(optarg, "network") != 0
                     && strcmp(optarg, "user") != 0
 		    && strcmp(optarg,"conf")!=0
-                    && strcmp(optarg, "image") != 0
-                    && strcmp(optarg, "disk") != 0) {
-                    std::cerr << "please enter a valid event type('all' or 'process' or 'file' or 'network' or 'user' or 'image' or 'disk' or 'conf')" << std::endl;
+                    && strcmp(optarg, "image") != 0) {
+                    std::cerr << "please enter a valid event type('all' or 'process' or 'file' or 'network' or 'user' or 'image' or 'conf')" << std::endl;
                     exit(1);
                 }else {
                     args.event_type = optarg;
