@@ -27,11 +27,11 @@ enum EventType
      * EVENT_PROCESS_* (1-21). Stage 1 covers PROT_EXEC mmap; Stage 2 adds
      * mprotect(PROT_EXEC) — RW->RWX on existing memory, the injection pattern.
      * 差距 #3 (2026-08-23) adds unload tracking + kernel module load/unload. */
-    EVENT_IMAGE_LOAD = 401,
-    EVENT_IMAGE_MPROTECT = 402,
-    EVENT_IMAGE_UNLOAD = 403,
-    EVENT_IMAGE_MODULE_LOAD = 404,
-    EVENT_IMAGE_MODULE_UNLOAD = 405
+    /* Image_Load (401), Image_Unload (403) and the module probes (404, 405)
+     * were removed together with their hooks. The numbers stay retired so the
+     * ids already present in collected logs keep their meaning; Mprotect keeps
+     * 402. */
+    EVENT_IMAGE_MPROTECT = 402
 };
 
 
