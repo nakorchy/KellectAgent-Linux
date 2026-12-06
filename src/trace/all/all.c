@@ -7672,13 +7672,18 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
         case EVENT_NETWORK_BIND: {
             event_type = (char *) "BIND";
             struct BindEvent *e = (struct BindEvent *) data;
-            if (my_args.if_output_to_file)
-            {
-                if (my_args.if_output_as_json)
-                {
-                    /**
-                     * output the record as json
-                     */
+            /* 补齐端口与地址：BPF 侧已经采集了 s_addr / s_port，
+             * 此前格式化层只输出了 fd / Addrlen / SaFamily，导致
+             * "绑定 7400-7500 端口" 这一 ROS/DDS 指纹无法判定。 */
+            char bind_ip[INET6_ADDRSTRLEN] = "";
+            int bind_port = ntohs(e->bindArguments.s_port);
+            if (e->bindArguments.sa_family == AF_INET) {
+                inet_ntop(AF_INET, &(e->bindArguments.s_addr), bind_ip, sizeof(bind_ip));
+            } else if (e->bindArguments.sa_family == AF_INET6) {
+                inet_ntop(AF_INET6, &(e->bindArguments.s_addr_v6), bind_ip, sizeof(bind_ip));
+            }
+            if (my_args.if_output_to_file) {
+                if (my_args.if_output_as_json) {
                     fprintf(output_all, "{"
                                             "\"Timestamp\":%ld,"
                                             "\"EventName\":\"%s\", "
@@ -7689,21 +7694,23 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
                                             "\"Arguments\":{"
                                             "\"fd\":%d, "
                                             "\"Addrlen\":%d,"
-                                            "\"SaFamily\":%d}"
-
+                                            "\"SaFamily\":%d,"
+                                            "\"Port\":%d,"
+                                            "\"Address\":\"%s\"}"
                                             "} \n",
                             getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type, e->event.comm, e->event.pid, e->event.ppid, process_type,
                             e->bindArguments.fd,
                             e->bindArguments.addrlen,
-                            e->bindArguments.sa_family);
+                            e->bindArguments.sa_family,
+                            bind_port,
+                            bind_ip);
                 }
                 else if (my_args.if_output_as_origin) {
-                    //output the record as origin
                     fprintf(output_all, "{"
                     "\"Subject\":{"
                            "\"ProcessName\":\"%s\", "
                            "\"ProcessID\":%d, "
-                           "\"ThreadID\":%d, " 
+                           "\"ThreadID\":%d, "
                            "\"ProcessType\":\"%s\"}"
                            "\"EVENT\":{"
                            "\"Timestamp\":%ld,"
@@ -7712,30 +7719,30 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
                            "\"Arguments\":{"
                                             "\"fd\":%d, "
                                             "\"Addrlen\":%d,"
-                                            "\"SaFamily\":%d}"
-
+                                            "\"SaFamily\":%d,"
+                                            "\"Port\":%d,"
+                                            "\"Address\":\"%s\"}"
                            "}}\n",
-                           e->event.comm,e->event.pid,e->event.ppid,process_type,getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type,  
-                            e->bindArguments.fd,
-                            e->bindArguments.addrlen,
-                            e->bindArguments.sa_family);
+                           e->event.comm, e->event.pid, e->event.ppid, process_type,
+                           getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type,
+                           e->bindArguments.fd,
+                           e->bindArguments.addrlen,
+                           e->bindArguments.sa_family,
+                           bind_port,
+                           bind_ip);
                 }
-                else
-                {
-                    fprintf(output_all, "%-20ld %-10s %-32s %-7d %-7d %-10s %-7d %-7d %-5d \n",
+                else {
+                    fprintf(output_all, "%-20ld %-10s %-32s %-7d %-7d %-10s %-7d %-7d %-5d %-6d %-16s \n",
                             getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type, e->event.comm, e->event.pid, e->event.ppid, process_type,
                             e->bindArguments.fd,
                             e->bindArguments.addrlen,
-                            e->bindArguments.sa_family);
+                            e->bindArguments.sa_family,
+                            bind_port,
+                            bind_ip);
                 }
             }
-            /**
-             * output to console/shell
-             */
-            else
-            {
-                if (my_args.if_output_as_json)
-                {
+            else {
+                if (my_args.if_output_as_json) {
                     printf("{"
                            "\"Timestamp\":%ld,"
                            "\"EventName\":\"%s\", "
@@ -7746,21 +7753,23 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
                            "\"Arguments\":{"
                            "\"fd\":%d, "
                            "\"Addrlen\":%d,"
-                           "\"SaFamily\":%d}"
-
+                           "\"SaFamily\":%d,"
+                           "\"Port\":%d,"
+                           "\"Address\":\"%s\"}"
                            "} \n",
                            getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type, e->event.comm, e->event.pid, e->event.ppid, process_type,
                            e->bindArguments.fd,
                            e->bindArguments.addrlen,
-                           e->bindArguments.sa_family);
+                           e->bindArguments.sa_family,
+                           bind_port,
+                           bind_ip);
                 }
                 else if (my_args.if_output_as_origin) {
-                    //output the record as origin
-                    printf( "{"
+                    printf("{"
                     "\"Subject\":{"
                            "\"ProcessName\":\"%s\", "
                            "\"ProcessID\":%d, "
-                           "\"ThreadID\":%d, " 
+                           "\"ThreadID\":%d, "
                            "\"ProcessType\":\"%s\"}"
                            "\"EVENT\":{"
                            "\"Timestamp\":%ld,"
@@ -7769,25 +7778,31 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
                            "\"Arguments\":{"
                                             "\"fd\":%d, "
                                             "\"Addrlen\":%d,"
-                                            "\"SaFamily\":%d}"
-
+                                            "\"SaFamily\":%d,"
+                                            "\"Port\":%d,"
+                                            "\"Address\":\"%s\"}"
                            "}}\n",
-                           e->event.comm,e->event.pid,e->event.ppid,process_type,getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type,  
-                            e->bindArguments.fd,
-                            e->bindArguments.addrlen,
-                            e->bindArguments.sa_family);
+                           e->event.comm, e->event.pid, e->event.ppid, process_type,
+                           getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type,
+                           e->bindArguments.fd,
+                           e->bindArguments.addrlen,
+                           e->bindArguments.sa_family,
+                           bind_port,
+                           bind_ip);
                 }
-                else
-                {
-                    printf("%-20ld %-10s %-32s %-7d %-7d %-10s %-7d %-7d %-5d \n",
+                else {
+                    printf("%-20ld %-10s %-32s %-7d %-7d %-10s %-7d %-7d %-5d %-6d %-16s \n",
                            getCurrentTimestamp(TIMESTAMP_MICROSECOND), event_type, e->event.comm, e->event.pid, e->event.ppid, process_type,
                            e->bindArguments.fd,
                            e->bindArguments.addrlen,
-                           e->bindArguments.sa_family);
+                           e->bindArguments.sa_family,
+                           bind_port,
+                           bind_ip);
                 }
             }
             break;
         }
+
          case EVENT_NETWORK_GETPEERNAME: {
             event_type = (char *) "GETPEERNAME";
             struct GetPeerNameEvent *e = (struct GetPeerNameEvent *) data;
